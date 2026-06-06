@@ -1,15 +1,19 @@
 package com.example.demo.attendance.controller;
 
+import com.example.demo.attendance.dto.AttendanceLogResponse;
 import com.example.demo.attendance.dto.ClockInRequest;
 import com.example.demo.attendance.dto.ClockOutRequest;
 import com.example.demo.attendance.service.AttendanceService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api/attendance")
@@ -45,6 +49,40 @@ public class AttendanceController {
 
         return ResponseEntity.ok(
                 "Worker clocked out successfully"
+        );
+    }
+
+    @GetMapping("/log")
+    public ResponseEntity<Page<AttendanceLogResponse>>
+    getAttendanceHistory(
+
+            @RequestParam Long workerId,
+
+            @RequestParam
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate from,
+
+            @RequestParam
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate to,
+
+            @RequestParam(defaultValue = "0")
+            int page,
+
+            @RequestParam(defaultValue = "20")
+            int size
+    ) {
+
+        Pageable pageable =
+                PageRequest.of(page, size);
+
+        return ResponseEntity.ok(
+                attendanceService.getAttendanceHistory(
+                        workerId,
+                        from,
+                        to,
+                        pageable
+                )
         );
     }
 

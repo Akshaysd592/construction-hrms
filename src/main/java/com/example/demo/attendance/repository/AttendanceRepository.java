@@ -3,6 +3,7 @@ package com.example.demo.attendance.repository;
 import com.example.demo.attendance.entity.AttendanceLog;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -16,8 +17,11 @@ public interface AttendanceRepository
     Optional<AttendanceLog>
     findByWorkerIdAndClockOutTimeIsNull(Long workerId);
 
-    Page<AttendanceLog>
-    findByWorkerIdAndClockInTimeBetween(
+    @EntityGraph(attributePaths = {
+            "worker",
+            "site"
+    })
+    Page<AttendanceLog> findByWorkerIdAndClockInTimeBetween(
             Long workerId,
             LocalDateTime from,
             LocalDateTime to,

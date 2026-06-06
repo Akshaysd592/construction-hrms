@@ -1,5 +1,6 @@
 package com.example.demo.attendance.service;
 
+import com.example.demo.attendance.dto.AttendanceLogResponse;
 import com.example.demo.attendance.entity.AttendanceLog;
 import com.example.demo.attendance.repository.AttendanceRepository;
 import com.example.demo.common.enums.SettlementStatus;
@@ -12,15 +13,14 @@ import com.example.demo.site.repository.SiteRepository;
 import com.example.demo.worker.entity.Worker;
 import com.example.demo.worker.repository.WorkerRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Duration;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.YearMonth;
+import java.time.*;
 
 @Service
 public class AttendanceLogServiceImpl implements AttendanceService {
@@ -140,6 +140,36 @@ public class AttendanceLogServiceImpl implements AttendanceService {
 
             overtimeRepository.save(overtimeEntry);
         }
+    }
+
+    @Override
+    public Page<AttendanceLogResponse> getAttendanceHistory(Long workerId, LocalDate from, LocalDate to, Pageable pageable) {
+        Page<AttendanceLog> logs =
+                attendanceRepository
+                        .findByWorkerIdAndClockInTimeBetween(
+                                workerId,
+                                from.atStartOfDay(),
+                                to.atTime(LocalTime.MAX),
+                                pageable
+                        );
+
+        return logs.map(this::mapToResponse);
+    }
+
+    private AttendanceLogResponse mapToResponse(
+            AttendanceLog attendanceLog
+    ) {
+        return AttendanceLogResponse.builder()
+                .attendanceId(attendanceLog.getId())
+                .workerId(attendanceLog.getWorker().getId())
+                .workerName(attendanceLog.getWorker().getName())
+                .siteName(attendanceLog.getSite().getSiteName())
+                .clockInTime(attendanceLog.getClockInTime())
+                .clockOutTime(attendanceLog.getClockOutTime())
+                .totalHoursWorked(attendanceLog.getTotalHoursWorked())
+                .overtimeHours(attendanceLog.getOvertimeHours())
+                .flagged(attendanceLog.getFlagged())
+                .build();
     }
 
     private BigDecimal calculateTotalHours(
