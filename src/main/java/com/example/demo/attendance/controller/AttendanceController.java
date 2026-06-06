@@ -1,6 +1,7 @@
 package com.example.demo.attendance.controller;
 
 import com.example.demo.attendance.dto.ClockInRequest;
+import com.example.demo.attendance.dto.ClockOutRequest;
 import com.example.demo.attendance.service.AttendanceService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +31,20 @@ public class AttendanceController {
 
         return ResponseEntity.ok(
                 "Worker clocked in successfully"
+        );
+    }
+
+    @PostMapping("/clock-out")
+    public ResponseEntity<String> clockOut(
+            @RequestBody ClockOutRequest request
+    ) {
+
+        attendanceService.clockOut(
+                request.getWorkerId()
+        );
+
+        return ResponseEntity.ok(
+                "Worker clocked out successfully"
         );
     }
 
