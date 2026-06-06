@@ -1,30 +1,457 @@
-[![CICD](https://github.com/amigoscode/spring-boot-fullstack-professional/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/amigoscode/spring-boot-fullstack-professional/actions/workflows/deploy.yml)
+# Construction Workforce HRMS - Attendance & Overtime Management
 
-https://amigoscode.com/p/full-stack-spring-boot-react
+## Overview
 
-![Cover](https://user-images.githubusercontent.com/40702606/111074799-bdfbcf00-84dc-11eb-98c0-d40a99aa0da7.png)
+This project extends the existing Spring Boot HRMS system with a workforce attendance and overtime settlement engine designed for construction companies.
 
-# Course Description
-Spring Boot allows to take an idea/prototype and turn it into a real thing in matters minutes hours of months and years. A lot of companies use Spring Boot because it's easy to setup, learn and write code very fast without having to setup the low level platform code. Recently, Netflix has decided to switch their entire backend to Spring Boot. This shows that Spring Boot is a must if you are or want to become a software engineer in the Java world.
-This course teaches how to build a full stack application from the ground up and touches on very import concepts used in real live software development. Concepts such as:
+The solution enables:
 
-- Spring Boot Backend API
-- Frontend with React.js Hooks and Functions Components
-- Maven Build Tool
-- Databases using Postgres on Docker
-- Spring Data JPA
-- Server and Client Side Error Handling
-- Packaging applications for deployment using Docker and Jib
-- AWS RDS & Elastic Beanstalk
-- Software Deployment Automation with Github Actions
-- Software Deployment Monitoring with Slack
-- Unit and Integration Testing
+- Worker clock-in and clock-out management
+- Site-based attendance tracking
+- Automatic overtime calculation
+- Monthly overtime summaries
+- Overtime settlement processing
+- Structured exception handling
+- PostgreSQL (Supabase) integration
+- Redis-based active worker tracking (In Progress)
 
-This course focus on teaching you the process needed to build your own apps and deploy to real users using real software development techniques and skills. The skills gained at the end of this can be applied immediately on your own projects, university projects and at your work place.
+---
 
-Have you got what it takes to become a professional software engineer? Cool I'll see you inside. https://amigoscode.com/p/full-stack-spring-boot-react
+# Tech Stack
 
-![Screenshot 2021-03-11 at 22 56 19](https://user-images.githubusercontent.com/40702606/111074929-5003d780-84dd-11eb-8284-e7c92c7e2905.png)
+| Technology | Usage |
+|------------|--------|
+| Java 17 | Backend Runtime |
+| Spring Boot | REST APIs |
+| Spring Data JPA | ORM |
+| Hibernate | Persistence |
+| PostgreSQL (Supabase) | Database |
+| Maven | Build Tool |
+| Lombok | Boilerplate Reduction |
+| Redis | Active Worker Cache |
+| Git/GitHub | Version Control |
 
-<img width="773" alt="Screenshot 2021-03-12 at 20 48 48" src="https://user-images.githubusercontent.com/40702606/111074947-627e1100-84dd-11eb-9d3f-85fdbf23e290.png">
+---
 
+# Project Structure
+
+src/main/java/com/example/demo
+
+├── attendance
+│   ├── controller
+│   ├── dto
+│   ├── entity
+│   ├── repository
+│   └── service
+│
+├── overtime
+│   ├── controller
+│   ├── dto
+│   ├── entity
+│   ├── repository
+│   └── service
+│
+├── worker
+│   ├── entity
+│   └── repository
+│
+├── site
+│   ├── entity
+│   └── repository
+│
+├── common
+│   ├── enums
+│   ├── exception
+│   └── response
+
+---
+
+# Database Design
+
+## Worker
+
+Stores worker information.
+
+Fields:
+
+- id
+- name
+- phone
+- designation
+- dailyWageRate
+- active
+
+Designation Enum:
+
+- MASON
+- ELECTRICIAN
+- PLUMBER
+- SUPERVISOR
+- HELPER
+
+---
+
+## Site
+
+Stores construction site details.
+
+Fields:
+
+- id
+- siteName
+- location
+- active
+
+---
+
+## AttendanceLog
+
+Stores worker attendance records.
+
+Fields:
+
+- id
+- worker
+- site
+- clockInTime
+- clockOutTime
+- totalHoursWorked
+- overtimeHours
+- flagged
+
+Business Notes:
+
+- One active attendance per worker.
+- Attendance exceeding 16 hours is flagged.
+
+---
+
+## OvertimeEntry
+
+Stores overtime settlement data.
+
+Fields:
+
+- id
+- worker
+- attendanceLog
+- overtimeDate
+- overtimeHours
+- overtimeRateApplied
+- amount
+- settlementStatus
+
+Settlement Status:
+
+- PENDING
+- SETTLED
+
+---
+
+# Business Rules
+
+## Clock-In Rules
+
+- Worker must exist.
+- Worker must be active.
+- Site must exist.
+- Site must be active.
+- Worker cannot clock in twice.
+
+---
+
+## Clock-Out Rules
+
+- Worker must have an active attendance.
+- Total hours are calculated automatically.
+- Attendance exceeding 16 hours is flagged.
+
+---
+
+## Overtime Rules
+
+Standard Shift:
+
+8 Hours
+
+Overtime:
+
+Any hours beyond 8.
+
+Overtime Rates:
+
+First 2 Hours:
+1.5x
+
+Remaining Hours:
+2x
+
+Example:
+
+Daily Wage = ₹800
+
+Hourly Wage = ₹100
+
+Overtime = 4 Hours
+
+Calculation:
+
+2 × 100 × 1.5 = 300
+
+2 × 100 × 2 = 400
+
+Total Overtime = ₹700
+
+---
+
+## Monthly Cap
+
+Maximum overtime allowed per worker:
+
+60 Hours
+
+If a worker exceeds 60 hours:
+
+- Attendance is still recorded.
+- Overtime entry is capped at remaining hours.
+
+---
+
+## Settlement Rules
+
+- Current month cannot be settled.
+- Only completed months can be settled.
+- Settled entries cannot be modified.
+- Settlement returns total payout amount.
+
+---
+
+# APIs
+
+## Attendance
+
+### Clock In
+
+POST
+
+/api/attendance/clock-in
+
+Request:
+
+{
+"workerId": 1,
+"siteId": 1
+}
+
+---
+
+### Clock Out
+
+POST
+
+/api/attendance/clock-out
+
+Request:
+
+{
+"workerId": 1
+}
+
+---
+
+### Attendance History
+
+GET
+
+/api/attendance/log
+
+Query Params:
+
+workerId
+from
+to
+page
+size
+
+Example:
+
+/api/attendance/log?workerId=1&from=2026-06-01&to=2026-06-30&page=0&size=20
+
+---
+
+## Overtime
+
+### Monthly Summary
+
+GET
+
+/api/overtime/summary/{workerId}?month=2026-06
+
+Example:
+
+/api/overtime/summary/1?month=2026-06
+
+---
+
+### Settle Overtime
+
+POST
+
+/api/overtime/settle/{workerId}?month=2026-05
+
+Example:
+
+/api/overtime/settle/1?month=2026-05
+
+---
+
+# Pagination
+
+Attendance history uses Spring Pageable.
+
+Default:
+
+Page = 0
+Size = 20
+
+Benefits:
+
+- Prevents loading entire attendance table.
+- Improves performance.
+- Eliminates LF-203 issue.
+
+---
+
+# Query Optimization
+
+Attendance history uses:
+
+@EntityGraph
+
+to eagerly fetch:
+
+- Worker
+- Site
+
+Benefits:
+
+- Prevents N+1 Query Problem.
+- Reduces database round-trips.
+- Improves response time.
+
+---
+
+# Error Handling
+
+Global Exception Handling implemented.
+
+Example Response:
+
+{
+"error": "DUPLICATE_CLOCK_IN",
+"message": "Worker is already clocked in",
+"timestamp": "2026-06-06T10:30:00Z"
+}
+
+HTTP Codes:
+
+400 - Validation Errors
+
+404 - Resource Not Found
+
+409 - Conflict
+
+500 - Internal Server Error
+
+---
+
+# Local Setup
+
+## Prerequisites
+
+- Java 17
+- Maven
+- PostgreSQL / Supabase
+- Git
+
+---
+
+## Environment Variables
+
+Do NOT commit credentials.
+
+Example:
+
+DB_URL=jdbc:postgresql://xxxx.supabase.co:5432/postgres
+
+DB_USERNAME=postgres
+
+DB_PASSWORD=********
+
+---
+
+## application.properties
+
+spring.profiles.active=local
+
+---
+
+## Run Application
+
+mvn clean install
+
+mvn spring-boot:run
+
+---
+
+# Current Status
+
+Implemented:
+
+✔ Worker Management Schema
+
+✔ Site Management Schema
+
+✔ Attendance Management
+
+✔ Overtime Calculation
+
+✔ Overtime Summary
+
+✔ Overtime Settlement
+
+✔ Pagination
+
+✔ Query Optimization
+
+✔ Structured Error Handling
+
+In Progress:
+
+🔄 Redis Active Worker Cache
+
+🔄 CORS Configuration
+
+🔄 Redis Graceful Degradation
+
+🔄 Transactional Settlement Events
+
+🔄 Connection Pool Optimization
+
+---
+
+# Assumptions
+
+- Standard shift = 8 hours.
+- Daily wage divided by 8 gives hourly rate.
+- Overtime is calculated per attendance record.
+- Monthly overtime cap applies per worker.
+- One worker can have only one active attendance at a time.
+
+---
+
+# Author
+
+Akshay Dhobale
+
+Java Full Stack Developer
