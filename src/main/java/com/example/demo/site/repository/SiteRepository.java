@@ -3,5 +3,8 @@ package com.example.demo.site.repository;
 import com.example.demo.site.entity.Site;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.Optional;
+
 public interface SiteRepository extends JpaRepository<Site, Long> {
+    Optional<Site> findByIdAndActiveTrue(Long Id);
 }

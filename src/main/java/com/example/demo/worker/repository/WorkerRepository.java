@@ -7,4 +7,5 @@ import java.util.Optional;
 
 public interface WorkerRepository extends JpaRepository<Worker, Long> {
     Optional<Worker> findByPhone(String phone);
+    Optional<Worker> findByIdAndActiveTrue(Long id);
 }
