@@ -1,5 +1,7 @@
 package com.example.demo.attendance.service;
 
+import com.example.demo.attendance.cache.ActiveWorkerCacheRepository;
+import com.example.demo.attendance.dto.ActiveWorkerCache;
 import com.example.demo.attendance.dto.AttendanceLogResponse;
 import com.example.demo.attendance.entity.AttendanceLog;
 import com.example.demo.attendance.repository.AttendanceRepository;
@@ -12,6 +14,7 @@ import com.example.demo.site.entity.Site;
 import com.example.demo.site.repository.SiteRepository;
 import com.example.demo.worker.entity.Worker;
 import com.example.demo.worker.repository.WorkerRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -21,8 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.*;
+import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class AttendanceLogServiceImpl implements AttendanceService {
 
     @Autowired
@@ -37,6 +42,9 @@ public class AttendanceLogServiceImpl implements AttendanceService {
     @Autowired
     private OvertimeRepository overtimeRepository;
 
+    @Autowired
+    private final ActiveWorkerCacheRepository activeWorkerCacheRepository;
+
     @Override
     @Transactional
     public void clockIn(Long workerId, Long siteId) {
@@ -45,8 +53,7 @@ public class AttendanceLogServiceImpl implements AttendanceService {
                 .findByIdAndActiveTrue(workerId)
                 .orElseThrow(
                         () ->
-                                new ResourceNotFoundException(
-                                        "Worker not found or inactive: " + workerId
+                                new ResourceNotFoundException("Worker not found or inactive: " + workerId
                                 )
                 );
 
@@ -74,7 +81,18 @@ public class AttendanceLogServiceImpl implements AttendanceService {
                 .flagged(false)
                 .build();
 
-        attendanceRepository.save(attendance);
+        AttendanceLog savedAttendance = attendanceRepository.save(attendance);
+        System.out.println("=== REDIS SAVE CALLED ===");
+        activeWorkerCacheRepository.save(
+                ActiveWorkerCache.builder()
+                        .workerId(worker.getId())
+                        .workerName(worker.getName())
+                        .siteId(site.getId())
+                        .siteName(site.getSiteName())
+                        .clockInTime(savedAttendance.getClockInTime())
+                        .build()
+        );
+
     }
 
     @Override
@@ -111,6 +129,7 @@ public class AttendanceLogServiceImpl implements AttendanceService {
         }
 
         attendanceRepository.save(attendance);
+        activeWorkerCacheRepository.remove(workerId);
 
         if (cappedOvertime.compareTo(BigDecimal.ZERO) > 0) {
 
@@ -154,6 +173,13 @@ public class AttendanceLogServiceImpl implements AttendanceService {
                         );
 
         return logs.map(this::mapToResponse);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ActiveWorkerCache> getActiveWorkers() {
+
+        return activeWorkerCacheRepository.findAll();
     }
 
     private AttendanceLogResponse mapToResponse(

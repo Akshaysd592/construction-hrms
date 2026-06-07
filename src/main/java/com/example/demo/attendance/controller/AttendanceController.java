@@ -1,5 +1,6 @@
 package com.example.demo.attendance.controller;
 
+import com.example.demo.attendance.dto.ActiveWorkerCache;
 import com.example.demo.attendance.dto.AttendanceLogResponse;
 import com.example.demo.attendance.dto.ClockInRequest;
 import com.example.demo.attendance.dto.ClockOutRequest;
@@ -14,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/attendance")
@@ -83,6 +85,14 @@ public class AttendanceController {
                         to,
                         pageable
                 )
+        );
+    }
+
+    @GetMapping("/active")
+    public ResponseEntity<List<ActiveWorkerCache>> getActiveWorkers() {
+
+        return ResponseEntity.ok(
+                attendanceService.getActiveWorkers()
         );
     }
 
